@@ -195,14 +195,18 @@ function submit(){
     ans[q.id]=q.type==='multi'?c:c[0];
   });
   if(miss){document.getElementById('err').textContent='Iltimos, barcha majburiy savollarga javob bering.';return}
-  var a=load();a.push(ans);save(a);
-  var who='';try{var cu=JSON.parse(localStorage.getItem('surovnoma_user'));if(cu)who='Kimdan: '+cu.name+' ('+cu.email+')\n\n'}catch(e){}
-  var msg='\ud83d\udccb Yangi so\u2019rovnoma javobi\n'+who;
+  var u=window.SB.user()||{};
+  var msg='\ud83d\udccb Yangi so\u2019rovnoma javobi\nKimdan: '+(u.name||'-')+' ('+(u.email||'-')+')\n\n';
   Q.forEach(function(q,i){var v=ans[q.id];if(Array.isArray(v))v=v.join(', ');msg+=(i+1)+'. '+q.t+'\n\u2192 '+(v||'\u2014')+'\n\n'});
-  fv.innerHTML='<div class="card" style="text-align:center"><h3>Yuborilmoqda...</h3></div>';
-  fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:msg})})
-  .then(function(r){if(!r.ok)throw 0;fv.innerHTML='<div class="card" style="text-align:center"><h3 style="font-size:18px">Rahmat! \ud83c\udf89</h3><p class="note">Javobingiz yuborildi.</p></div>'})
-  .catch(function(){fv.innerHTML='<div class="card" style="text-align:center"><h3>Xatolik chiqdi</h3><p class="note">Javob yuborilmadi. Qayta urinib ko\u2019ring.</p><button class="send" id="again">Qayta urinish</button></div>';document.getElementById('again').onclick=buildForm});
+  var b=document.getElementById('send');b.disabled=true;b.textContent='Yuborilmoqda...';
+  window.SB.save(ans).then(function(){
+    fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:msg})}).catch(function(){});
+    fv.innerHTML='<div class="card" style="text-align:center"><h3 style="font-size:18px">Rahmat! \ud83c\udf89</h3><p class="note">Javobingiz yuborildi.</p></div>';
+  }).catch(function(e){
+    var dup=e&&e.dup;
+    fv.innerHTML='<div class="card" style="text-align:center"><h3>'+(dup?'Allaqachon yuborilgan':'Xatolik chiqdi')+'</h3><p class="note">'+(dup?'Siz so\u2019rovnomani oldin to\u2019ldirgansiz. Rahmat!':'Javob yuborilmadi. Qayta urinib ko\u2019ring.')+'</p>'+(dup?'':'<button class="send" id="again">Qayta urinish</button>')+'</div>';
+    var a=document.getElementById('again');if(a)a.onclick=buildForm;
+  });
 }
 function bars(items,total){
   return items.map(function(x){var p=total?Math.round(x[1]/total*100):0;
@@ -254,32 +258,87 @@ document.querySelectorAll('.m-switch').forEach(function(el){
 </script>
 <script>
 (function(){
-var mem={};
-function jget(k,d){try{var r=localStorage.getItem(k);if(r)return JSON.parse(r)}catch(e){}return mem[k]||d}
-function jset(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-async function hash(s){var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0')}).join('')}
-var av=document.getElementById('authView'),pv=document.getElementById('appView');
-function enter(u){av.classList.add('hide');pv.classList.remove('hide');document.getElementById('hello').textContent='Salom, '+u.name+' 👋';buildForm();show(1);window.scrollTo(0,0)}
-function leave(){jset('surovnoma_user',null);pv.classList.add('hide');av.classList.remove('hide');document.querySelectorAll('#authView input').forEach(function(i){i.value=''})}
-document.getElementById('doUp').onclick=async function(){
-  var f=document.querySelectorAll('.sign-up input'),n=f[0].value.trim(),e=f[1].value.trim().toLowerCase(),p=f[2].value,er=document.getElementById('upErr');
-  if(!n||!e||!p){er.textContent='Barcha maydonlarni to’ldiring.';return}
-  if(e.indexOf('@')<1){er.textContent='Email noto’g’ri.';return}
-  if(p.length<6){er.textContent='Parol kamida 6 ta belgi bo’lsin.';return}
-  var us=jget('surovnoma_users',{});
-  if(us[e]){er.textContent='Bu email ro’yxatdan o’tgan. Sign In qiling.';return}
-  us[e]={name:n,pw:await hash(p)};jset('surovnoma_users',us);
-  var u={name:n,email:e};jset('surovnoma_user',u);er.textContent='';enter(u);
+var URL='https://rczpaepujcsuqeacnywk.supabase.co',KEY='sb_publishable_bOjo87OuMBEzxwjDZ7MrtA_STt5DwFF',SK='surovnoma_sb',mem=null;
+function gs(){try{var r=localStorage.getItem(SK);if(r)return JSON.parse(r)}catch(e){}return mem}
+function ss(v){mem=v;try{if(v)localStorage.setItem(SK,JSON.stringify(v));else localStorage.removeItem(SK)}catch(e){}}
+function call(path,o,tok){
+  var h={'apikey':KEY,'Content-Type':'application/json'};
+  if(tok)h['Authorization']='Bearer '+tok;
+  if(o.prefer)h['Prefer']=o.prefer;
+  return fetch(URL+path,{method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined}).then(function(r){
+    return r.text().then(function(t){
+      var j=null;try{j=t?JSON.parse(t):null}catch(x){}
+      if(!r.ok){var er=new Error((j&&(j.error_description||j.msg||j.message))||('HTTP '+r.status));er.status=r.status;throw er}
+      return j;
+    });
+  });
+}
+function mk(d){return{access:d.access_token,refresh:d.refresh_token,exp:d.expires_at||Math.floor(Date.now()/1000)+(d.expires_in||3600),id:d.user.id,email:d.user.email,name:(d.user.user_metadata&&d.user.user_metadata.name)||''}}
+function token(){
+  var s=gs();if(!s)return Promise.reject(new Error('no session'));
+  if(s.exp-60>Date.now()/1000)return Promise.resolve(s.access);
+  return call('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:s.refresh}}).then(function(d){var n=mk(d);ss(n);return n.access});
+}
+window.SB={
+  user:function(){var s=gs();return s?{id:s.id,email:s.email,name:s.name}:null},
+  save:function(ans){var s=gs();return token().then(function(t){
+    return call('/rest/v1/javoblar',{method:'POST',prefer:'return=minimal',body:{user_id:s.id,ism:s.name,email:s.email,javoblar:ans}},t);
+  }).catch(function(e){if(e.status===409)e.dup=true;throw e})},
+  done:function(){var s=gs();return token().then(function(t){
+    return call('/rest/v1/javoblar?select=id&user_id=eq.'+s.id,{},t);
+  }).then(function(r){return !!(r&&r.length)})}
 };
-document.getElementById('doIn').onclick=async function(){
+function tr(e){
+  var m=String(e&&e.message||'');
+  if(/already registered/i.test(m))return 'Bu email ro\u2019yxatdan o\u2019tgan. Sign In qiling.';
+  if(/invalid login/i.test(m))return 'Email yoki parol noto\u2019g\u2019ri.';
+  if(/at least/i.test(m))return 'Parol kamida 6 ta belgi bo\u2019lsin.';
+  if(/not confirmed/i.test(m))return 'Email hali tasdiqlanmagan.';
+  if(/rate limit|too many/i.test(m))return 'Juda ko\u2019p urinish. Birozdan keyin qayta urinib ko\u2019ring.';
+  if(/failed to fetch|network/i.test(m))return 'Internet bilan aloqa yo\u2019q.';
+  return 'Xatolik: '+m;
+}
+var av=document.getElementById('authView'),pv=document.getElementById('appView');
+function leave(){
+  ss(null);pv.classList.add('hide');av.classList.remove('hide');
+  document.querySelectorAll('#authView input').forEach(function(i){i.value=''});
+}
+function enter(){
+  var s=gs();if(!s)return;
+  av.classList.add('hide');pv.classList.remove('hide');
+  document.getElementById('hello').textContent='Salom, '+(s.name||s.email)+' \ud83d\udc4b';
+  fv.classList.remove('hide');rv.classList.add('hide');
+  window.scrollTo(0,0);
+  window.SB.done().then(function(d){
+    if(d)fv.innerHTML='<div class="card" style="text-align:center"><h3>Allaqachon yuborilgan</h3><p class="note">Siz so\u2019rovnomani oldin to\u2019ldirgansiz. Rahmat!</p></div>';
+    else buildForm();
+  }).catch(function(e){
+    if(e&&(e.status===400||e.status===401||e.message==='no session'))leave();else buildForm();
+  });
+}
+var bUp=document.getElementById('doUp'),bIn=document.getElementById('doIn');
+bUp.onclick=function(){
+  var f=document.querySelectorAll('.sign-up input'),n=f[0].value.trim(),e=f[1].value.trim().toLowerCase(),p=f[2].value,er=document.getElementById('upErr');
+  er.style.color='';
+  if(!n||!e||!p){er.textContent='Barcha maydonlarni to\u2019ldiring.';return}
+  if(e.indexOf('@')<1){er.textContent='Email noto\u2019g\u2019ri.';return}
+  if(p.length<6){er.textContent='Parol kamida 6 ta belgi bo\u2019lsin.';return}
+  bUp.disabled=true;er.textContent='';
+  call('/auth/v1/signup',{method:'POST',body:{email:e,password:p,data:{name:n}}}).then(function(d){
+    if(d&&d.access_token&&d.user){ss(mk(d));enter()}
+    else{er.style.color='#2f93e6';er.textContent='Emailingizga tasdiqlash xati yuborildi. Tasdiqlab, keyin Sign In qiling.'}
+  }).catch(function(x){er.textContent=tr(x)}).then(function(){bUp.disabled=false});
+};
+bIn.onclick=function(){
   var f=document.querySelectorAll('.sign-in input'),e=f[0].value.trim().toLowerCase(),p=f[1].value,er=document.getElementById('inErr');
+  er.style.color='';
   if(!e||!p){er.textContent='Email va parolni kiriting.';return}
-  var us=jget('surovnoma_users',{}),r=us[e];
-  if(!r||r.pw!==await hash(p)){er.textContent='Email yoki parol noto’g’ri.';return}
-  var u={name:r.name,email:e};jset('surovnoma_user',u);er.textContent='';enter(u);
+  bIn.disabled=true;er.textContent='';
+  call('/auth/v1/token?grant_type=password',{method:'POST',body:{email:e,password:p}}).then(function(d){ss(mk(d));enter()})
+  .catch(function(x){er.textContent=tr(x)}).then(function(){bIn.disabled=false});
 };
 document.getElementById('logout').onclick=leave;
-var cur=jget('surovnoma_user',null);if(cur)enter(cur);
+if(gs())enter();
 })();
 </script>
 </body>
