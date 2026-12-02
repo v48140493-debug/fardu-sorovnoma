@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="uz">
 <head>
@@ -260,12 +259,8 @@ document.querySelectorAll('.m-switch').forEach(function(el){
 <script>
 (function(){
 var URL='https://rczpaepujcsuqeacnywk.supabase.co',KEY='sb_publishable_bOjo87OuMBEzxwjDZ7MrtA_STt5DwFF',SK='surovnoma_sb',mem=null;
-try{localStorage.removeItem(SK);localStorage.removeItem('surovnoma_email')}catch(e){}
-function gs(){try{var r=sessionStorage.getItem(SK);if(r)return JSON.parse(r)}catch(e){}return mem}
-function ss(v){mem=v;try{
-  if(!v){sessionStorage.removeItem(SK);return}
-  sessionStorage.setItem(SK,JSON.stringify(v));
-}catch(e){}}
+function gs(){try{var r=localStorage.getItem(SK);if(r)return JSON.parse(r)}catch(e){}return mem}
+function ss(v){mem=v;try{if(v)localStorage.setItem(SK,JSON.stringify(v));else localStorage.removeItem(SK)}catch(e){}}
 function call(path,o,tok){
   var h={'apikey':KEY,'Content-Type':'application/json'};
   if(tok)h['Authorization']='Bearer '+tok;
@@ -306,7 +301,7 @@ function tr(e){
 var av=document.getElementById('authView'),pv=document.getElementById('appView');
 function leave(){
   ss(null);pv.classList.add('hide');av.classList.remove('hide');
-  document.querySelectorAll('#authView input[type=text],#authView input[type=email],#authView input[type=password]').forEach(function(i){i.value=''});
+  document.querySelectorAll('#authView input').forEach(function(i){i.value=''});
 }
 function enter(){
   var s=gs();if(!s)return;
