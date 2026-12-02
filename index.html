@@ -200,11 +200,13 @@ function submit(){
   Q.forEach(function(q,i){var v=ans[q.id];if(Array.isArray(v))v=v.join(', ');msg+=(i+1)+'. '+q.t+'\n\u2192 '+(v||'\u2014')+'\n\n'});
   var b=document.getElementById('send');b.disabled=true;b.textContent='Yuborilmoqda...';
   window.SB.save(ans).then(function(){
-    fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:msg})}).catch(function(){});
-    fv.innerHTML='<div class="card" style="text-align:center"><h3 style="font-size:18px">Rahmat! \ud83c\udf89</h3><p class="note">Javobingiz yuborildi.</p></div>';
+    return fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:msg})}).then(function(r){return r.ok?0:r.status}).catch(function(){return 'tarmoq'});
+  }).then(function(tg){
+    fv.innerHTML='<div class="card" style="text-align:center"><h3 style="font-size:18px">Rahmat! \ud83c\udf89</h3><p class="note">Javobingiz saqlandi.</p>'+(tg?'<p class="note" style="color:#d33">Telegramga xabar yuborilmadi (kod: '+tg+').</p>':'<p class="note">Telegramga yuborildi.</p>')+'</div>';
   }).catch(function(e){
     var dup=e&&e.dup;
-    fv.innerHTML='<div class="card" style="text-align:center"><h3>'+(dup?'Allaqachon yuborilgan':'Xatolik chiqdi')+'</h3><p class="note">'+(dup?'Siz so\u2019rovnomani oldin to\u2019ldirgansiz. Rahmat!':'Javob yuborilmadi. Qayta urinib ko\u2019ring.')+'</p>'+(dup?'':'<button class="send" id="again">Qayta urinish</button>')+'</div>';
+    var why=String((e&&e.message)||e).slice(0,160)+(e&&e.status?' ('+e.status+')':'');
+    fv.innerHTML='<div class="card" style="text-align:center"><h3>'+(dup?'Allaqachon yuborilgan':'Xatolik chiqdi')+'</h3><p class="note">'+(dup?'Siz so\u2019rovnomani oldin to\u2019ldirgansiz. Rahmat!':'Javob yuborilmadi. Qayta urinib ko\u2019ring.')+'</p>'+(dup?'':'<p class="note" style="font-size:11px">Sabab: '+esc(why)+'</p><button class="send" id="again">Qayta urinish</button>')+'</div>';
     var a=document.getElementById('again');if(a)a.onclick=buildForm;
   });
 }
